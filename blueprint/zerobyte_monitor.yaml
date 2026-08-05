@@ -145,10 +145,11 @@ actions:
             id: repo
           - condition: template
             value_template: >
-              {{ ((trigger.to_state.attributes.snapshots_count | default(0)) < snap_min and
-                  (trigger.from_state.attributes.snapshots_count | default(0)) >= snap_min) or
-                 ((trigger.to_state.attributes.snapshots_count | default(0)) > snap_max and
-                  (trigger.from_state.attributes.snapshots_count | default(0)) <= snap_max) }}
+              {% set from_snap = trigger.from_state.attributes.snapshots_count | default(none) %}
+              {% set to_snap = trigger.to_state.attributes.snapshots_count | default(none) %}
+              {{ from_snap is not none and to_snap is not none and
+                 ((to_snap < snap_min and from_snap >= snap_min) or
+                  (to_snap > snap_max and from_snap <= snap_max)) }}
         sequence:
           - action: notify.send_message
             target:
