@@ -27,6 +27,14 @@
           "api_key": "API-Schlüssel",
           "scan_interval": "Abfrageintervall (Sekunden)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Zerobyte erneut authentifizieren",
+        "description": "Die Zugangsdaten sind nicht mehr gültig. Gib neue ein, um fortzufahren.",
+        "data": {
+          "api_key": "API-Schlüssel",
+          "password": "Passwort"
+        }
       }
     },
     "error": {
@@ -35,7 +43,8 @@
       "unknown": "Unerwarteter Fehler"
     },
     "abort": {
-      "already_configured": "Zerobyte ist bereits konfiguriert"
+      "already_configured": "Zerobyte ist bereits konfiguriert",
+      "reauth_successful": "Erneute Authentifizierung erfolgreich"
     }
   }
 }

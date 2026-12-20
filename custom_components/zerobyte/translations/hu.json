@@ -27,6 +27,14 @@
           "api_key": "API kulcs",
           "scan_interval": "Lekérdezési időköz (másodpercben)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Zerobyte újrahitelesítése",
+        "description": "A hitelesítő adatok már nem érvényesek. Add meg az újakat a folytatáshoz.",
+        "data": {
+          "api_key": "API kulcs",
+          "password": "Jelszó"
+        }
       }
     },
     "error": {
@@ -35,7 +43,8 @@
       "unknown": "Váratlan hiba"
     },
     "abort": {
-      "already_configured": "A Zerobyte már konfigurálva van"
+      "already_configured": "A Zerobyte már konfigurálva van",
+      "reauth_successful": "Az újrahitelesítés sikeres"
     }
   }
 }

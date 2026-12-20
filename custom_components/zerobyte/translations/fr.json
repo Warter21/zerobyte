@@ -27,6 +27,14 @@
           "api_key": "Clé API",
           "scan_interval": "Intervalle d'interrogation (secondes)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentifier Zerobyte",
+        "description": "Vos identifiants ne sont plus valides. Saisissez-en de nouveaux pour continuer.",
+        "data": {
+          "api_key": "Clé API",
+          "password": "Mot de passe"
+        }
       }
     },
     "error": {
@@ -35,7 +43,8 @@
       "unknown": "Erreur inattendue"
     },
     "abort": {
-      "already_configured": "Zerobyte est déjà configuré"
+      "already_configured": "Zerobyte est déjà configuré",
+      "reauth_successful": "Réauthentification réussie"
     }
   }
 }
