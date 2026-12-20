@@ -14,7 +14,7 @@ Handles all communication with the Zerobyte backend.
 ### **Responsibilities**
 - Authentication (session-based login)
 - Fetching:
-  - Volumes + statfs
+  - Sources (formerly volumes) + statfs
   - Repositories + detail + snapshots
   - Backups + detail
 - Normalizing Zerobyte’s inconsistent API structures
@@ -24,7 +24,7 @@ Handles all communication with the Zerobyte backend.
 ### **Output Structure**
 ```python
 {
-  "volumes": [...],
+  "sources": [...],
   "repositories": [...],
   "backups": [...]
 }
@@ -59,7 +59,7 @@ Transforms Zerobyte data into Home Assistant entities.
 **One entity per Zerobyte object**, with all details stored in attributes.
 
 ### **Sensor Types**
-#### Volume Sensor
+#### Source Sensor (formerly Volume)
 - State: volume status  
 - Attributes: total, used, free, backend, path  
 
