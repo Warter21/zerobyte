@@ -184,7 +184,7 @@ class ZerobyteRepositorySensor(ZerobyteBaseSensor):
     @property
     def extra_state_attributes(self):
         item = self._find_item()
-        stats = item.get("stats", {})
+        stats = item.get("stats") or {}
         snaps = item.get("snapshots", [])
 
         last_snap = None
@@ -195,13 +195,26 @@ class ZerobyteRepositorySensor(ZerobyteBaseSensor):
                     ts = ts / 1000
                 last_snap = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
 
+        total = stats.get("total_size")
+        uncompressed = stats.get("total_uncompressed_size")
+        ratio = stats.get("compression_ratio")
+        saving = stats.get("compression_space_saving")
+
+        # Fill gaps if the server only reports the raw sizes.
+        if ratio is None and total and uncompressed:
+            ratio = round(uncompressed / total, 2)
+        if saving is None and total is not None and uncompressed:
+            saving = round((1 - total / uncompressed) * 100, 1)
+
         return {
-            "snapshots_count": len(snaps),
+            "snapshots_count": len(snaps) or stats.get("snapshots_count"),
             "last_snapshot": last_snap,
-            "compression_ratio": stats.get("compression_ratio"),
-            "compression_space_saving": stats.get("compression_space_saving"),
-            "total_size": stats.get("total_size"),
-            "uncompressed_size": stats.get("total_uncompressed_size"),
+            "compression_ratio": ratio,
+            "compression_space_saving": saving,
+            "compression_progress": stats.get("compression_progress"),
+            "total_size": total,
+            "uncompressed_size": uncompressed,
+            "total_file_count": stats.get("total_file_count"),
         }
 
 

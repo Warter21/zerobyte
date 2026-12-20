@@ -210,6 +210,17 @@ class ZerobyteClient:
             except Exception:
                 r["snapshots"] = []
 
+            # Newer Zerobyte versions (0.29+/0.30+) compute storage and compression
+            # statistics in the background and serve them from a separate endpoint.
+            try:
+                stats = await self.get_repository_stats(rid)
+                if isinstance(stats, dict) and stats:
+                    r["stats"] = stats
+            except ZerobyteAuthError:
+                raise
+            except Exception:
+                _LOGGER.debug("No stats for repository %s", rid, exc_info=True)
+
         return repos
 
     async def get_repository_detail(self, repo_id: str) -> dict:
@@ -217,6 +228,9 @@ class ZerobyteClient:
 
     async def get_repository_snapshots(self, repo_id: str) -> list[dict]:
         return await self._get(f"{REPOSITORIES_PATH}/{repo_id}/snapshots")
+
+    async def get_repository_stats(self, repo_id: str) -> dict:
+        return await self._get(f"{REPOSITORIES_PATH}/{repo_id}/stats") or {}
 
     async def run_repository_doctor(self, repo_id: str) -> None:
         """Start the asynchronous doctor (unlock / check / repair index)."""
