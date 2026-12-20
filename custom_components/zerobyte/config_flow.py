@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -66,7 +67,6 @@ class ZerobyteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             user_input[CONF_HOST] = host
 
             session = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
-
             client = ZerobyteClient(
                 host=host,
                 username=user_input[CONF_USERNAME],
@@ -74,12 +74,11 @@ class ZerobyteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 session=session,
             )
 
-            errors = await self._validate_and_finish(client, session, host)
+            errors = await self._validate(client, session)
             if not errors:
-                return self.async_create_entry(
-                    title=f"Zerobyte ({host})",
-                    data=user_input,
-                )
+                await self.async_set_unique_id(host)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=f"Zerobyte ({host})", data=user_input)
 
         return self.async_show_form(
             step_id="password",
@@ -97,19 +96,13 @@ class ZerobyteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             api_key = user_input[CONF_API_KEY]
 
             session = aiohttp.ClientSession(headers={API_KEY_HEADER: api_key})
+            client = ZerobyteClient(host=host, api_key=api_key, session=session)
 
-            client = ZerobyteClient(
-                host=host,
-                api_key=api_key,
-                session=session,
-            )
-
-            errors = await self._validate_and_finish(client, session, host)
+            errors = await self._validate(client, session)
             if not errors:
-                return self.async_create_entry(
-                    title=f"Zerobyte ({host})",
-                    data=user_input,
-                )
+                await self.async_set_unique_id(host)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(title=f"Zerobyte ({host})", data=user_input)
 
         return self.async_show_form(
             step_id="api_key",
@@ -117,14 +110,52 @@ class ZerobyteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def _validate_and_finish(
-        self, client: ZerobyteClient, session: aiohttp.ClientSession, host: str
+    # ------------------------------------------------------------------
+    # Re-authentication (expired / revoked API key, changed password)
+    # ------------------------------------------------------------------
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None):
+        entry = self._get_reauth_entry()
+        uses_api_key = bool(entry.data.get(CONF_API_KEY))
+        field = CONF_API_KEY if uses_api_key else CONF_PASSWORD
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            host = entry.data[CONF_HOST]
+            if uses_api_key:
+                session = aiohttp.ClientSession(headers={API_KEY_HEADER: user_input[field]})
+                client = ZerobyteClient(host=host, api_key=user_input[field], session=session)
+            else:
+                session = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+                client = ZerobyteClient(
+                    host=host,
+                    username=entry.data[CONF_USERNAME],
+                    password=user_input[field],
+                    session=session,
+                )
+
+            errors = await self._validate(client, session)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data={**entry.data, field: user_input[field]}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(field): str}),
+            errors=errors,
+        )
+
+    async def _validate(
+        self, client: ZerobyteClient, session: aiohttp.ClientSession
     ) -> dict[str, str]:
-        """Validate the client can authenticate and fetch data. Returns errors dict."""
+        """Check the client can authenticate and fetch data. Always closes the session."""
         errors: dict[str, str] = {}
         try:
             await client.authenticate()
-            await client.get_volumes()
+            await client.get_sources()
             await client.get_backups()
         except ZerobyteAuthError:
             errors["base"] = "invalid_auth"
@@ -133,11 +164,7 @@ class ZerobyteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except Exception:
             _LOGGER.exception("Unexpected error during Zerobyte setup")
             errors["base"] = "unknown"
-        else:
-            await self.async_set_unique_id(host)
-            self._abort_if_unique_id_configured()
         finally:
-            if errors:
-                await session.close()
+            await session.close()
 
         return errors

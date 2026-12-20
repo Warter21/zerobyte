@@ -5,9 +5,10 @@ import logging
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import ZerobyteClient, ZerobyteConnectionError
+from .api import ZerobyteAuthError, ZerobyteClient, ZerobyteConnectionError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class ZerobyteCoordinator(DataUpdateCoordinator[dict]):
 
     async def _async_update_data(self) -> dict:
         try:
-            volumes = await self.client.get_volumes()
+            sources = await self.client.get_sources()
             repositories = await self.client.get_repositories()
             backups_raw = await self.client.get_backups()
 
@@ -36,6 +37,8 @@ class ZerobyteCoordinator(DataUpdateCoordinator[dict]):
 
                 try:
                     detail = await self.client.get_backup_detail(bid)
+                except ZerobyteAuthError:
+                    raise
                 except Exception:
                     _LOGGER.debug("Failed to fetch backup detail for %s", bid, exc_info=True)
                     detail = {}
@@ -43,11 +46,24 @@ class ZerobyteCoordinator(DataUpdateCoordinator[dict]):
                 b.update(detail)
                 backups.append(b)
 
+            # Optional: update info (older / restricted servers may not offer it)
+            try:
+                updates = await self.client.get_system_updates()
+            except ZerobyteAuthError:
+                raise
+            except Exception:
+                _LOGGER.debug("System updates endpoint unavailable", exc_info=True)
+                updates = {}
+
             return {
-                "volumes": volumes,
+                "sources": sources,
                 "repositories": repositories,
                 "backups": backups,
+                "system": {"updates": updates},
             }
 
+        except ZerobyteAuthError as err:
+            # Expired / revoked API key or changed password -> start HA's reauth flow
+            raise ConfigEntryAuthFailed(str(err)) from err
         except ZerobyteConnectionError as err:
             raise UpdateFailed(f"Error communicating with Zerobyte: {err}") from err

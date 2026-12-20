@@ -27,6 +27,14 @@
           "api_key": "API key",
           "scan_interval": "Polling interval (seconds)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Zerobyte",
+        "description": "Your credentials are no longer valid. Enter new ones to continue.",
+        "data": {
+          "api_key": "API key",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -35,7 +43,8 @@
       "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "Zerobyte is already configured"
+      "already_configured": "Zerobyte is already configured",
+      "reauth_successful": "Re-authentication successful"
     }
   }
 }

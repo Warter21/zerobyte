@@ -18,10 +18,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     data = coordinator.data or {}
 
     # -----------------------------
-    # VOLUMES
+    # SOURCES (formerly "volumes")
     # -----------------------------
-    for vol in data.get("volumes", []):
-        entities.append(ZerobyteVolumeSensor(coordinator, vol))
+    for vol in data.get("sources", []):
+        entities.append(ZerobyteSourceSensor(coordinator, vol))
 
     # -----------------------------
     # REPOSITORIES
@@ -43,11 +43,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
         data = coordinator.data or {}
         new_entities = []
 
-        for vol in data.get("volumes", []):
+        for vol in data.get("sources", []):
             uid = f"zerobyte_volume_{vol.get('name')}"
             if uid not in known_ids:
                 known_ids.add(uid)
-                new_entities.append(ZerobyteVolumeSensor(coordinator, vol))
+                new_entities.append(ZerobyteSourceSensor(coordinator, vol))
 
         for repo in data.get("repositories", []):
             uid = f"zerobyte_repository_{repo.get('id')}"
@@ -89,8 +89,8 @@ class ZerobyteBaseSensor(CoordinatorEntity, SensorEntity):
 
     def _find_item(self):
         data = self.coordinator.data or {}
-        if self._entity_type == "volume":
-            for v in data.get("volumes", []):
+        if self._entity_type == "source":
+            for v in data.get("sources", []):
                 if v.get("name") == self._item.get("name"):
                     return v
         elif self._entity_type == "repository":
@@ -104,20 +104,22 @@ class ZerobyteBaseSensor(CoordinatorEntity, SensorEntity):
         return self._item
 
 # ============================================================
-# VOLUME SENSOR
+# SOURCE SENSOR (formerly "volume")
 # ============================================================
 
-class ZerobyteVolumeSensor(ZerobyteBaseSensor):
+class ZerobyteSourceSensor(ZerobyteBaseSensor):
     def __init__(self, coordinator, item):
         super().__init__(coordinator, item)
-        self._entity_type = "volume"
+        self._entity_type = "source"
         
     @property
     def name(self):
-        return f"Zerobyte Volume – {self._item.get('name')}"
+        return f"Zerobyte Source – {self._item.get('name')}"
 
     @property
     def unique_id(self):
+        # NOTE: kept as "zerobyte_volume_*" on purpose so existing entities
+        # (and their history) survive the volume -> source rename.
         return f"zerobyte_volume_{self._item.get('name')}"
 
     @property
@@ -250,7 +252,8 @@ class ZerobyteBackupSensor(ZerobyteBaseSensor):
         return {
             "last_backup": fmt(item.get("lastBackupAt")),
             "next_backup": fmt(item.get("nextBackupAt")),
-            "volume": item.get("volume", {}).get("name"),
+            "source": (item.get("source") or item.get("volume") or {}).get("name"),
+            "volume": (item.get("volume") or item.get("source") or {}).get("name"),  # deprecated alias
             "repository": item.get("repository", {}).get("name"),
             "cron": item.get("cronExpression"),
             "retention": item.get("retentionPolicy"),
